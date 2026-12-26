@@ -1,9 +1,4 @@
-import React, {
-    useEffect, 
-    useState,
-    useRef,
- } from 'react';
-import ReactDOM from 'react-dom';
+import React, { useState } from 'react';
 import { 
     Button,
     Form,
@@ -11,32 +6,55 @@ import {
     Header,
     Image,
     Message,
-    Ref,
     Segment
 } from 'semantic-ui-react'
 import FileInput from '../components/FileInput';
+import upload from '../lib/upload';
 
-function UploadPage(this: any): JSX.Element {
-    const [isFilePicked, setIsFilePicked] = useState(false);
-    
-    const onFormSubmit = (evt: { preventDefault: () => void; }) => {
-        evt.preventDefault(); // Stop form submit
-        this.fileUpload(this.state.file).then((response: { data: any; }) => {
-            console.log(response.data);
-        });
+function UploadPage(): JSX.Element {
+    const [files, setFiles] = useState<File[]>([]);
+    const [isUploading, setIsUploading] = useState(false);
+    const [uploaded, setUploaded] = useState<string[]>([]);
+    const [failed, setFailed] = useState<string[]>([]);
+    // Changing the key remounts the file input, which clears its selection
+    const [inputKey, setInputKey] = useState(0);
+
+    const onFileChange = (selected: File[] | null) => {
+        setFiles(selected || []);
+        setUploaded([]);
+        setFailed([]);
     };
-    
-    const changeHandler = (fileArray: File[] | null) => {
-        return true;
-    }
 
-    const [isMounted, setIsMounted] = useState(false);
-  
-    useEffect(() => {
-      setIsMounted(true);
-      return () => setIsMounted(false);
-    }, []);
-  
+    const onFormSubmit = async (evt: { preventDefault: () => void; }) => {
+        evt.preventDefault(); // Stop form submit
+        setIsUploading(true);
+        setUploaded([]);
+        setFailed([]);
+
+        const succeededFiles: File[] = [];
+        const failedFiles: File[] = [];
+
+        for (const file of files) {
+            try {
+                await upload({ content: file });
+                succeededFiles.push(file);
+            } catch (error) {
+                console.error(`Could not upload ${file.name}`, error);
+                failedFiles.push(file);
+            }
+        }
+
+        // Keep only the failed files, so submitting again retries just those
+        setFiles(failedFiles);
+        setUploaded(succeededFiles.map(({ name }) => name));
+        setFailed(failedFiles.map(({ name }) => name));
+        setIsUploading(false);
+
+        if (failedFiles.length === 0) {
+            setInputKey((key) => key + 1);
+        }
+    };
+
     return (
         <Grid textAlign='center' style={{ height: '50vh' }} verticalAlign='middle'>
             <Grid.Column style={{ maxWidth: 450 }}>
@@ -49,7 +67,7 @@ function UploadPage(this: any): JSX.Element {
                 </Header>
                 <Form size='large'>
                     <Segment stacked>
-                        <FileInput onFileChange={(files) => changeHandler(files)} />
+                        <FileInput key={inputKey} onFileChange={onFileChange} />
                         <Button
                             style={{ 
                                 backgroundColor: '#317BE0',
@@ -58,12 +76,24 @@ function UploadPage(this: any): JSX.Element {
                             }} 
                             fluid 
                             size='large'
+                            disabled={files.length === 0 || isUploading}
+                            loading={isUploading}
                             onClick={onFormSubmit}
                         >
                             Queue Files
                         </Button>
                     </Segment>
                 </Form>
+                {uploaded.length > 0 && (
+                    <Message positive header='Uploaded' list={uploaded} />
+                )}
+                {failed.length > 0 && (
+                    <Message
+                        negative
+                        header='Could not upload. Click Queue Files to try again.'
+                        list={failed}
+                    />
+                )}
                 <Message>
                     Questions or comments? <a href='https://www.trustsitka.com/get-in-touch' target='new'>Contact Us!</a>
                 </Message>
