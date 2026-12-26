@@ -1,4 +1,3 @@
-import { CognitoIdentityClient } from "@aws-sdk/client-cognito-identity";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { fromCognitoIdentityPool } from "@aws-sdk/credential-provider-cognito-identity";
 import { v4 as uuidv4 } from "uuid";
@@ -9,7 +8,7 @@ const IDENTITY_POOL_ID = "us-west-2:9359ed2a-5b00-4b02-8923-1c8933f9e4e5";
 const REGION = "us-west-2";
 
 const credentials = fromCognitoIdentityPool({
-  client: new CognitoIdentityClient({ region: REGION }),
+  clientConfig: { region: REGION },
   identityPoolId: IDENTITY_POOL_ID,
 });
 
