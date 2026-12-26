@@ -2,7 +2,6 @@ import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { fromCognitoIdentityPool } from "@aws-sdk/credential-provider-cognito-identity";
 import { v4 as uuidv4 } from "uuid";
 
-const API_VERSION = "2006-03-01";
 const BUCKET = "sitka-engineering-sim";
 const IDENTITY_POOL_ID = "us-west-2:9359ed2a-5b00-4b02-8923-1c8933f9e4e5";
 const REGION = "us-west-2";
@@ -18,20 +17,17 @@ const s3Client = new S3Client({
 });
 
 interface UploadArgs {
-  content: Buffer | string;
-  progressCallback: (loaded: number, total: number) => void;
+  content: Blob;
 }
 
-function upload({ content, progressCallback }: UploadArgs): Promise<any> {
+async function upload({ content }: UploadArgs): Promise<void> {
   const command = new PutObjectCommand({
-    Body: content,
+    Body: new Uint8Array(await content.arrayBuffer()),
     Bucket: BUCKET,
     Key: `frontend-files/${uuidv4()}`,
   });
 
-  return new Promise((resolve, reject) => {
-    s3Client.send(command).then(resolve).catch(reject);
-  });
+  await s3Client.send(command);
 }
 
 export default upload;
